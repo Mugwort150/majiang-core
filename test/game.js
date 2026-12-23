@@ -1821,6 +1821,18 @@ suite('Majiang.Game', ()=>{
             game.next();
             assert.ok(! game._neng_rong[3]);
         });
+        test('槍槓でも三家和は流局', ()=>{
+            const game = init_game({shoupai:['m11p222s88,z666=,m505-',
+                                             'm23446p45688s345',
+                                             'm34s33,s444-,s666+,p406-',
+                                             'm23467s88,s222+,z555='],
+                                    zimo:['m5']});
+            game.zimo();
+            set_reply(game, [{},{hule:'-'},{hule:'-'},{hule:'-'}]);
+            game.gang('m505-5');
+            game.next();
+            assert.equal(last_paipu(game).pingju.name, '三家和');
+        });
         test('ダブロン', ()=>{
             const game = init_game({shoupai:['m11p222s88,z666=,m505-',
                                              'm23446p45688s345',

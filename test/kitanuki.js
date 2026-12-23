@@ -64,6 +64,42 @@ function last_paipu(game, i = 0) {
     return log[log.length - 1 + i];
 }
 
+suite('三人戦の途中流局', ()=>{
+    test('第一巡の九種九牌は宣言可能', ()=>{
+        const game = init_sanma({ shoupai: ['m19p19s19z1234455'], zimo: ['p2'] });
+        game.zimo();
+        assert.ok(game.allow_pingju());
+    });
+
+    test('四開槓は複数人の槓の場合のみ流局', ()=>{
+        for (const counts of [[4,0,0], [2,1,1]]) {
+            const game = init_sanma({ zimo: ['p2'] });
+            game.zimo();
+            game._n_gang = counts;
+            game.dapai('p2_');
+            game.next();
+            if (counts[0] == 4) assert.ok(last_paipu(game).zimo);
+            else assert.equal(last_paipu(game).pingju.name, '四開槓');
+        }
+    });
+
+    for (const discard of ['z1_', 'z1_*']) {
+        test(discard.endsWith('*') ? '全員立直でも続行' : '三人の同風連打でも続行', ()=>{
+            const game = init_sanma({
+                shoupai: ['m111p123456s7899', 'm999p789s1234567', 'p111234567s2345'],
+                zimo: ['z1', 'z1', 'z1']
+            });
+            game.zimo();
+            for (let i = 0; i < 3; i++) {
+                game.dapai(discard);
+                game.next();
+            }
+            assert.equal(last_paipu(game).zimo.l, 0);
+            assert.equal(game.model.lizhibang, discard.endsWith('*') ? 3 : 0);
+        });
+    }
+});
+
 suite('Majiang.Game 北抜き', ()=>{
 
     suite('Shoupai.kitanuki()', ()=>{
@@ -208,6 +244,7 @@ suite('Majiang.Game 北抜き', ()=>{
             const game = init_sanma({ shoupai: ['m234m456p456s678s5','_','_'],
                                       zimo:   ['s5'] });
             game._diyizimo = false;   // 第一巡のままだと天和扱いになるため進める
+            game.model.shan._baopai = ['z1']; // 通常ドラが手牌に入らないよう固定
             game.model.nuki[0] = 1;
             set_reply(game, [{ hule: '-' }, {}, {}]);
             game.zimo();
