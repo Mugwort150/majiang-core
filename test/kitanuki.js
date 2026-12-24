@@ -100,6 +100,104 @@ suite('三人戦の途中流局', ()=>{
     }
 });
 
+suite('三人戦の立直・副露の回帰テスト', ()=>{
+    for (const abortiveDraw of [true, false]) {
+        test('合法な三人全員の立直は続行 (途中流局あり=' + abortiveDraw + ')', ()=>{
+            const game = init_sanma({
+                rule: Majiang.rule({'北抜きあり': true, '途中流局あり': abortiveDraw}),
+                shoupai: ['p123456789s111z1', 'p111s123456789z2', 'p222333444s222z3'],
+                zimo: ['z5','z6','z7','p9']
+            });
+            const points = game.model.defen.slice();
+            set_reply(game, [{dapai:'z5_*'}, {}, {}]);
+            game.zimo();
+            for (let l = 0; l < 3; l++) {
+                assert.ok(game.allow_lizhi('z' + (5 + l) + '_'), '合法な立直');
+                game.next();
+                assert.equal(last_paipu(game).dapai.p, 'z' + (5 + l) + '_*');
+                if (l < 2) {
+                    const reply = [{}, {}, {}];
+                    reply[l + 1] = {dapai:'z' + (6 + l) + '_*'};
+                    set_reply(game, reply);
+                }
+                game.next();
+            }
+            assert.deepEqual(last_paipu(game).zimo, {l:0, p:'p9'});
+            assert.equal(game.model.lizhibang, 3);
+            assert.deepEqual(game.model.defen, points.map(p=>p - 1000));
+            assert.ok(game.model.shoupai.every(s=>s.lizhi));
+        });
+    }
+
+    test('立直宣言牌を未立直の相手がポンでき、一発は消える', ()=>{
+        const game = init_sanma({
+            shoupai: ['p123456789s111z1','m1199p123s123z556','_'],
+            zimo: ['z5']
+        });
+        const points = game.model.defen[0];
+        set_reply(game, [{dapai:'z5_*'}, {}, {}]);
+        game.zimo();
+        set_reply(game, [{}, {fulou:'z555='}, {}]);
+        game.next();
+        assert.deepEqual(game.get_peng_mianzi(1), ['z555=']);
+        assert.ok(game._yifa[0]);
+        game.next();
+        assert.deepEqual(last_paipu(game).fulou, {l:1, m:'z555='});
+        assert.ok(game.model.shoupai[0].lizhi);
+        assert.equal(game.model.defen[0], points - 1000);
+        assert.equal(game.model.lizhibang, 1);
+        assert.ok(!game._yifa[0]);
+        assert.equal(game.model.lunban, 1);
+    });
+
+    test('立直済みの本人による違法なポン応答は拒否される', ()=>{
+        const game = init_sanma({
+            shoupai: ['p123456789z5566','m1199p123s123z123','_'],
+            zimo: ['z7','z5','p9']
+        });
+        set_reply(game, [{dapai:'z7_*'}, {}, {}]);
+        game.zimo();
+        game.next();
+        set_reply(game, [{}, {dapai:'z5_'}, {}]);
+        game.next();
+        set_reply(game, [{fulou:'z555+'}, {}, {}]);
+        game.next();
+        const unlocked = Majiang.Shoupai.fromString('p123456789z5566');
+        assert.deepEqual(unlocked.get_peng_mianzi('z5+'), ['z555+']);
+        assert.deepEqual(game.get_peng_mianzi(0), []);
+        game.next();
+        assert.deepEqual(last_paipu(game).zimo, {l:2, p:'p9'});
+        assert.deepEqual(game.model.shoupai[0]._fulou, []);
+        assert.ok(game.model.shoupai[0].lizhi);
+    });
+    test('他家の北抜きで立直者の一発が消え、補充後も同じ手番', ()=>{
+        const game = init_sanma({
+            shoupai: ['p123456789s111z1','m1199p123s123z556','_'],
+            zimo: ['z5','z4','p9','s9']
+        });
+        set_reply(game, [{dapai:'z5_*'}, {}, {}]);
+        game.zimo();
+        game.next();
+        set_reply(game, [{}, {nuki:'z4'}, {}]);
+        game.next();
+        assert.ok(game._yifa[0]);
+        assert.equal(game.model.lunban, 1);
+        const paishu = game.model.shan.paishu;
+        set_reply(game, [{}, {dapai:'p9_'}, {}]);
+        game.next();
+        assert.deepEqual(last_paipu(game, -1).kitanuki, {l:1, n:1});
+        assert.deepEqual(last_paipu(game).nukizimo, {l:1, p:'p9'});
+        assert.equal(game.model.shan.paishu, paishu - 1);
+        assert.equal(game.model.lunban, 1);
+        assert.ok(!game._yifa[0]);
+        assert.ok(game.model.shoupai[0].lizhi);
+        game.next();
+        assert.deepEqual(last_paipu(game).dapai, {l:1, p:'p9_'});
+        game.next();
+        assert.deepEqual(last_paipu(game).zimo, {l:2, p:'s9'});
+    });
+});
+
 suite('Majiang.Game 北抜き', ()=>{
 
     suite('Shoupai.kitanuki()', ()=>{
